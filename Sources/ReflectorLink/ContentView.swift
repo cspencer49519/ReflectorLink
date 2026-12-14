@@ -69,12 +69,58 @@ struct StatusPills: View {
 struct Pill: View {
     var text: String
     var color: Color
+    var large = false
     var body: some View {
         Text(text)
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 8).padding(.vertical, 3)
+            .font((large ? Font.callout : Font.caption).weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, large ? 10 : 8).padding(.vertical, large ? 4 : 3)
             .background(color.opacity(0.15), in: Capsule())
             .foregroundStyle(color == .secondary ? Color.secondary : color)
+    }
+}
+
+/// Lays children out left to right at their natural size, wrapping to new rows.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews)
+        let width = rows.map { $0.width }.max() ?? 0
+        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews) {
+            var x = bounds.minX
+            for i in row.items {
+                let size = subviews[i].sizeThatFits(.unspecified)
+                subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row { var items: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(width: CGFloat, _ subviews: Subviews) -> [Row] {
+        var rows: [Row] = [Row()]
+        for i in subviews.indices {
+            let size = subviews[i].sizeThatFits(.unspecified)
+            let extra = rows[rows.count - 1].items.isEmpty ? size.width : size.width + spacing
+            if rows[rows.count - 1].width + extra > width, !rows[rows.count - 1].items.isEmpty {
+                rows.append(Row())
+            }
+            let gap = rows[rows.count - 1].items.isEmpty ? 0 : spacing
+            rows[rows.count - 1].items.append(i)
+            rows[rows.count - 1].width += size.width + gap
+            rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
+        }
+        return rows
     }
 }
 
@@ -246,9 +292,9 @@ struct RadioCard: View {
                     }
                     GridRow {
                         Text("Modes").foregroundStyle(.secondary)
-                        HStack(spacing: 4) {
+                        FlowLayout(spacing: 6) {
                             ForEach(v.effectiveModes.names, id: \.self) { n in
-                                Pill(text: n, color: n == model.settings.mode.rawValue ? .accentColor : .secondary)
+                                Pill(text: n, color: n == model.settings.mode.rawValue ? .accentColor : .secondary, large: true)
                             }
                         }
                     }
