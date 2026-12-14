@@ -86,6 +86,11 @@ extension AppModel {
         return out
     }
 
+    /// The modes the modem reports, the one in use in brackets: "D-STAR  [DMR]  YSF".
+    package var modemModesText: String {
+        (radioVersion?.effectiveModes.names ?? []).map { $0 == settings.mode.rawValue ? "[\($0)]" : $0 }.joined(separator: "  ")
+    }
+
     package var radioDotTone: Tone { radioConnected ? .on : (radioActive ? .busy : .off) }
 
     // MARK: Reflector (D-STAR)

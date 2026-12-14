@@ -539,7 +539,7 @@ final class MainWindow {
         if let v = m.radioVersion {
             rl_visible(modemGrid, 1)
             rl_label_set(modemDescription, v.description)
-            rl_label_set(modemModes, v.effectiveModes.names.joined(separator: "  "))
+            rl_label_set(modemModes, m.modemModesText)
             rl_level_set(modemBuffer, Double(min(m.radioSpace, 127)))
         } else {
             rl_visible(modemGrid, 0)

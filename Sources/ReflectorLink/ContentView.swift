@@ -248,7 +248,7 @@ struct RadioCard: View {
                         Text("Modes").foregroundStyle(.secondary)
                         HStack(spacing: 4) {
                             ForEach(v.effectiveModes.names, id: \.self) { n in
-                                Pill(text: n, color: n == "D-STAR" ? .accentColor : .secondary)
+                                Pill(text: n, color: n == model.settings.mode.rawValue ? .accentColor : .secondary)
                             }
                         }
                     }

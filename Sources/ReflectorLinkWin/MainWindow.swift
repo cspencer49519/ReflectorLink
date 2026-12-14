@@ -555,7 +555,7 @@ final class MainWindow {
         status(radioStatus, m.radioState.label, m.radioDotTone)
         if let v = m.radioVersion {
             rl_win_set_text(modemDescription, v.description)
-            rl_win_set_text(modemModes, v.effectiveModes.names.joined(separator: "  "))
+            rl_win_set_text(modemModes, m.modemModesText)
             rl_win_progress_set(modemBuffer, Int32(min(m.radioSpace, 127)))
         }
     }
