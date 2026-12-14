@@ -260,10 +260,6 @@ struct RadioCard: View {
                     }
                 }
                 .font(.callout)
-                if v.effectiveModes != [.dstar] {
-                    Text("This modem reports more than D-STAR; only D-STAR is bridged to the network for now.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
             } else if model.radioConnected {
                 Text("Waiting for the modem to answer. On the TH-D74 (OpenD74) set menu 997 to MMDVM Terminal; on the TH-D75 turn on Reflector TERM mode.")
                     .font(.caption).foregroundStyle(.secondary)

@@ -249,6 +249,13 @@ public final class HomebrewClient {
             } else {
                 let stage = status == .waitingAuthorisation ? "wrong hotspot password?" : (status == .waitingLogin ? "ID refused" : "configuration refused")
                 onEvent?(.log("BrandMeister: login failed (\(stage))"))
+                if status == .waitingConfig {
+                    // The master gives no reason: show what it was sent (callsign, RX, TX, power, colour code,
+                    // position, height, location, description, slots, URL, software, package).
+                    let text = String(decoding: config.configBytes, as: UTF8.self)
+                        .split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+                    onEvent?(.log("BrandMeister: configuration sent for hotspot ID \(config.repeaterId): \(text)"))
+                }
                 onEvent?(.state(.refused(stage)))
                 stop()
             }

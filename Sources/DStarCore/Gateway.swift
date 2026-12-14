@@ -519,7 +519,10 @@ public final class Gateway: @unchecked Sendable {
 
     private func connectDMRLocked() {
         disconnectDMRLocked()
-        let c = settings.dmr
+        var c = settings.dmr
+        // A simplex hotspot reports one frequency for RX and TX: the one sent to the modem with SET_FREQ.
+        c.rxFrequency = settings.frequencyHz
+        c.txFrequency = settings.frequencyHz
         guard c.dmrId > 0, !c.host.isEmpty else {
             log("Set your DMR ID and pick a BrandMeister master first.")
             onEvent?(.dmrLink(state: .failed("not configured"), master: c.masterName))
