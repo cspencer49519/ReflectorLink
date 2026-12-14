@@ -294,13 +294,17 @@ static HWND child(HWND parent, int id, const wchar_t* cls, const char* text, DWO
 	                         (HMENU)(INT_PTR)id, g_instance, NULL);
 	free(t);
 	SendMessageW(h, WM_SETFONT, (WPARAM)(font ? font : g_font), TRUE);
+	// New child windows go below their older siblings; put each one on top, so a card's frame (sent to the bottom
+	// in rl_win_group) never covers the controls created after it.
+	SetWindowPos(h, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 	return h;
 }
 
 rl_hwnd rl_win_panel(rl_hwnd parent)
 {
-	HWND h = CreateWindowExW(WS_EX_CONTROLPARENT, g_class, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10,
-	                         (HWND)parent, NULL, g_instance, NULL);
+	HWND h = CreateWindowExW(WS_EX_CONTROLPARENT, g_class, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+	                         0, 0, 10, 10, (HWND)parent, NULL, g_instance, NULL);
+	SetWindowPos(h, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 	return h;
 }
 

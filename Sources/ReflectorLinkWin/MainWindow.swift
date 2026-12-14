@@ -509,6 +509,7 @@ final class MainWindow {
 
         rl_win_tabs_select(modeTabs, Int32(RadioMode.allCases.firstIndex(of: m.settings.mode) ?? 0))
         rl_win_set_text(modeWarning, m.modemWarning ?? "")
+        Win.show(modeWarning, m.modemWarning != nil)
 
         let t = m.talker
         rl_win_set_text(nowCall, m.nowPlayingTitle)
