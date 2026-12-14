@@ -8,10 +8,17 @@
 //         flags: 0x80 slot 2, 0x40 private call, 0x20 data sync (low nibble = data type), 0x10 voice sync,
 //         otherwise voice with low nibble = n (1…5 = B…F).
 
-import CryptoKit
 import Foundation
 
 public struct DMRNetworkConfig: Codable, Equatable, Sendable {
+    #if os(Windows)
+    static let defaultDescription = "ReflectorLink Windows"
+    #elseif os(Linux)
+    static let defaultDescription = "ReflectorLink Linux"
+    #else
+    static let defaultDescription = "ReflectorLink macOS"
+    #endif
+
     public var masterName = ""
     public var host = ""
     public var port: UInt16 = 62031
@@ -26,7 +33,7 @@ public struct DMRNetworkConfig: Codable, Equatable, Sendable {
     public var latitude: Double = 0
     public var longitude: Double = 0
     public var location = ""
-    public var description = "ReflectorLink macOS"
+    public var description = DMRNetworkConfig.defaultDescription
     public var url = ""
     /// Optional RPTO options string (DMR+/FreeDMR style, e.g. "TS2=91;").
     public var options = ""
@@ -216,8 +223,7 @@ public final class HomebrewClient {
     }
 
     private func sendAuthorisation() {
-        let digest = SHA256.hash(data: Data(salt + Array(password.utf8)))
-        send(Array("RPTK".utf8) + idBytes + Array(digest))
+        send(Array("RPTK".utf8) + idBytes + SHA256.hash(salt + Array(password.utf8)))
     }
 
     private func has(_ b: [UInt8], _ prefix: String) -> Bool {

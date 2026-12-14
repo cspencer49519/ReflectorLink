@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ReflectorLink
+GenericName=MMDVM host for the TH-D74/D75
+Comment=Link a Kenwood TH-D74/D75 to D-STAR, DMR, YSF, P25, NXDN and M17 networks
+Exec=reflectorlink
+Icon=network-wireless
+Terminal=false
+Categories=Network;HamRadio;

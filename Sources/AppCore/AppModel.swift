@@ -1,12 +1,32 @@
 import DStarCore
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Observation
 
-enum RadioChoice: Codable, Hashable {
+/// Paired Bluetooth devices and their SPP transport: IOBluetooth on macOS, sockets elsewhere.
+package protocol BluetoothSupport {
+    func paired() -> [BluetoothDeviceInfo]
+    func transport(address: String, name: String) -> RadioTransport
+}
+
+#if !os(macOS)
+/// BlueZ RFCOMM (Linux) or AF_BTH (Windows) sockets.
+package struct SocketBluetooth: BluetoothSupport {
+    package init() {}
+    package func paired() -> [BluetoothDeviceInfo] { BluetoothDevices.paired() }
+    package func transport(address: String, name: String) -> RadioTransport {
+        BluetoothSocketTransport(address: address, name: name)
+    }
+}
+#endif
+
+package enum RadioChoice: Codable, Hashable {
     case serial(path: String)
     case bluetooth(address: String, name: String)
 
-    var label: String {
+    package var label: String {
         switch self {
         case .serial(let p): return (p as NSString).lastPathComponent
         case .bluetooth(_, let n): return n
@@ -14,65 +34,65 @@ enum RadioChoice: Codable, Hashable {
     }
 }
 
-struct LogLine: Identifiable {
-    let id = UUID()
-    let date: Date
-    let text: String
+package struct LogLine: Identifiable {
+    package let id = UUID()
+    package let date: Date
+    package let text: String
 }
 
-struct Talker: Equatable {
-    var call = ""
-    var suffix = ""
-    var ur = ""
-    var fromRadio = false
-    var since = Date()
-    var isEmpty: Bool { call.isEmpty }
+package struct Talker: Equatable {
+    package var call = ""
+    package var suffix = ""
+    package var ur = ""
+    package var fromRadio = false
+    package var since = Date()
+    package var isEmpty: Bool { call.isEmpty }
 }
 
 @MainActor @Observable
-final class AppModel {
+package final class AppModel {
     // Persisted
-    var settings: GatewaySettings { didSet { saveSettings(); gateway.update(settings: settings) } }
-    var radioChoice: RadioChoice? { didSet { save(radioChoice, "radioChoice") } }
-    var raiseDTR = true { didSet { UserDefaults.standard.set(raiseDTR, forKey: "raiseDTR") } }
-    var lookupNames = true { didSet { UserDefaults.standard.set(lookupNames, forKey: "lookupNames") } }
-    var favorites: [String] { didSet { save(favorites, "favorites") } }
-    var selectedKind: ReflectorKind { didSet { UserDefaults.standard.set(selectedKind.rawValue, forKey: "selectedKind") } }
-    var selectedName: String { didSet { UserDefaults.standard.set(selectedName, forKey: "selectedName") } }
-    var selectedModule: String { didSet { UserDefaults.standard.set(selectedModule, forKey: "selectedModule") } }
+    package var settings: GatewaySettings { didSet { saveSettings(); gateway.update(settings: settings) } }
+    package var radioChoice: RadioChoice? { didSet { save(radioChoice, "radioChoice") } }
+    package var raiseDTR = true { didSet { UserDefaults.standard.set(raiseDTR, forKey: "raiseDTR") } }
+    package var lookupNames = true { didSet { UserDefaults.standard.set(lookupNames, forKey: "lookupNames") } }
+    package var favorites: [String] { didSet { save(favorites, "favorites") } }
+    package var selectedKind: ReflectorKind { didSet { UserDefaults.standard.set(selectedKind.rawValue, forKey: "selectedKind") } }
+    package var selectedName: String { didSet { UserDefaults.standard.set(selectedName, forKey: "selectedName") } }
+    package var selectedModule: String { didSet { UserDefaults.standard.set(selectedModule, forKey: "selectedModule") } }
 
     // Live state
-    var serialPorts: [SerialPortInfo] = []
-    var bluetoothDevices: [BluetoothDeviceInfo] = []
-    var radioState: TransportState = .idle
-    var radioVersion: MMDVM.VersionInfo?
-    var radioSpace = 0
-    var linkTarget: ReflectorTarget?
-    var linkState: LinkState = .unlinked
-    var talker = Talker()
-    var qso: QSOState = .listening
-    var message = ""
-    var messageFromRadio = false
-    var position: (lat: Double, lon: Double)?
-    var heard: [HeardEntry] = []
-    var names: [String: String] = [:]
-    var networkErrors = 0
-    var dmrLinkState: LinkState = .unlinked
-    var modeLinkState: LinkState = .unlinked
-    var modeTarget: ModeTarget?
-    let modeHosts = ModeHostList(cacheURL: AppModel.supportDir.appendingPathComponent("mode_hosts.json"))
-    private(set) var modeEntries: [ModeNetwork: [ModeHostEntry]] = [:]
-    var refreshingModeHosts = false
+    package var serialPorts: [SerialPortInfo] = []
+    package var bluetoothDevices: [BluetoothDeviceInfo] = []
+    package var radioState: TransportState = .idle
+    package var radioVersion: MMDVM.VersionInfo?
+    package var radioSpace = 0
+    package var linkTarget: ReflectorTarget?
+    package var linkState: LinkState = .unlinked
+    package var talker = Talker()
+    package var qso: QSOState = .listening
+    package var message = ""
+    package var messageFromRadio = false
+    package var position: (lat: Double, lon: Double)?
+    package var heard: [HeardEntry] = []
+    package var names: [String: String] = [:]
+    package var networkErrors = 0
+    package var dmrLinkState: LinkState = .unlinked
+    package var modeLinkState: LinkState = .unlinked
+    package var modeTarget: ModeTarget?
+    package let modeHosts = ModeHostList(cacheURL: AppModel.supportDir.appendingPathComponent("mode_hosts.json"))
+    package private(set) var modeEntries: [ModeNetwork: [ModeHostEntry]] = [:]
+    package var refreshingModeHosts = false
     /// YSF mode links to a YSF reflector or an FCS room.
-    var ysfNetwork: ModeNetwork = ModeNetwork(rawValue: UserDefaults.standard.string(forKey: "ysfNetwork") ?? "") ?? .ysf {
+    package var ysfNetwork: ModeNetwork = ModeNetwork(rawValue: UserDefaults.standard.string(forKey: "ysfNetwork") ?? "") ?? .ysf {
         didSet { UserDefaults.standard.set(ysfNetwork.rawValue, forKey: "ysfNetwork") }
     }
-    var modeSelection: [String: String] = (UserDefaults.standard.dictionary(forKey: "modeSelection") as? [String: String]) ?? [:] {
+    package var modeSelection: [String: String] = (UserDefaults.standard.dictionary(forKey: "modeSelection") as? [String: String]) ?? [:] {
         didSet { UserDefaults.standard.set(modeSelection, forKey: "modeSelection") }
     }
 
     /// The network the current mode links to.
-    var currentModeNetwork: ModeNetwork? {
+    package var currentModeNetwork: ModeNetwork? {
         switch settings.mode {
         case .ysf: return ysfNetwork
         case .p25: return .p25
@@ -82,37 +102,39 @@ final class AppModel {
         }
     }
 
-    func modemSupports(_ mode: RadioMode) -> Bool {
+    package func modemSupports(_ mode: RadioMode) -> Bool {
         radioVersion.map { $0.effectiveModes.contains(mode.modemBit) } ?? true
     }
-    var bmMasters: [BMMaster] = BMMasters.cached()
+    package var bmMasters: [BMMaster] = BMMasters.cached()
     /// Hotspot password (Keychain-backed).
-    var dmrPassword: String = Keychain.read("hotspot") ?? "" {
+    package var dmrPassword: String = SecretStore.read("hotspot") ?? "" {
         didSet {
-            Keychain.write("hotspot", dmrPassword)
+            SecretStore.write("hotspot", dmrPassword)
             gateway.setDMRPassword(dmrPassword)
         }
     }
 
-    var modemSupportsDMR: Bool { modemSupports(.dmr) }
-    var dmrTalkerId: UInt32 = 0
+    package var modemSupportsDMR: Bool { modemSupports(.dmr) }
+    package var dmrTalkerId: UInt32 = 0
     /// DMR ID → callsign (radioid.net).
-    var dmrCalls: [UInt32: String] = [:]
-    var log: [LogLine] = []
-    var refreshingHosts = false
-    var hostsUpdated: Date?
-    private(set) var reflectorNames: [ReflectorKind: [String]] = [:]
+    package var dmrCalls: [UInt32: String] = [:]
+    package var log: [LogLine] = []
+    package var refreshingHosts = false
+    package var hostsUpdated: Date?
+    package private(set) var reflectorNames: [ReflectorKind: [String]] = [:]
 
-    let gateway: Gateway
-    let hosts: HostList
+    package let gateway: Gateway
+    package let hosts: HostList
     private var radioWanted = false
+    private let bluetooth: BluetoothSupport?
 
-    nonisolated static var supportDir: URL {
+    package nonisolated static var supportDir: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("ReflectorLink", isDirectory: true)
     }
 
-    init() {
+    package init(bluetooth: BluetoothSupport?) {
+        self.bluetooth = bluetooth
         let d = UserDefaults.standard
         var s = GatewaySettings()
         if let data = d.data(forKey: "settings"), let saved = try? JSONDecoder().decode(GatewaySettings.self, from: data) { s = saved }
@@ -148,48 +170,59 @@ final class AppModel {
 
     private static func announcerData() -> Data? {
         if let u = Bundle.main.url(forResource: "en_us", withExtension: "ambe"), let d = try? Data(contentsOf: u) { return d }
+        // Linux and Windows: next to the executable, or in ../share/reflectorlink (an installed Linux tree).
+        if let exe = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent() {
+            for u in [exe.appendingPathComponent("en_us.ambe"),
+                      exe.deletingLastPathComponent().appendingPathComponent("share/reflectorlink/en_us.ambe")] {
+                if let d = try? Data(contentsOf: u) { return d }
+            }
+        }
         return try? Data(contentsOf: supportDir.appendingPathComponent("en_us.ambe"))
     }
 
     // MARK: Radio
 
-    var radioConnected: Bool { radioState == .connected }
-    var radioActive: Bool { radioWanted }
+    package var radioConnected: Bool { radioState == .connected }
+    package var radioActive: Bool { radioWanted }
 
-    func refreshDevices() {
+    package func refreshDevices() {
         serialPorts = SerialPorts.list()
-        bluetoothDevices = BluetoothDevices.paired()
+        bluetoothDevices = bluetooth?.paired() ?? []
         if radioChoice == nil {
             if let k = serialPorts.first(where: \.isKenwood) { radioChoice = .serial(path: k.path) }
             else if let b = bluetoothDevices.first(where: \.isKenwood) { radioChoice = .bluetooth(address: b.address, name: b.name) }
         }
     }
 
-    func connectRadio() {
+    package func connectRadio() {
         guard let choice = radioChoice else { return }
         radioWanted = true
         radioVersion = nil
         switch choice {
-        case .serial(let path): gateway.attachRadio(SerialPortTransport(path: path, assertDTR: raiseDTR))
-        case .bluetooth(let a, let n): gateway.attachRadio(BluetoothTransport(address: a, name: n))
+        case .serial(let path):
+            let bt = serialPorts.first { $0.path == path }.map(\.isBluetooth)
+            gateway.attachRadio(SerialPortTransport(path: path, assertDTR: raiseDTR, bluetooth: bt == true ? true : nil))
+        case .bluetooth(let a, let n):
+            guard let bluetooth else { radioWanted = false; return }
+            gateway.attachRadio(bluetooth.transport(address: a, name: n))
         }
     }
 
-    func disconnectRadio() {
+    package func disconnectRadio() {
         radioWanted = false
         gateway.detachRadio()
     }
 
     // MARK: Reflector
 
-    func reloadNames() {
+    package func reloadNames() {
         var m: [ReflectorKind: [String]] = [:]
         for k in ReflectorKind.allCases { m[k] = hosts.names(k) }
         reflectorNames = m
         hostsUpdated = hosts.updated
     }
 
-    func refreshHosts() async {
+    package func refreshHosts() async {
         refreshingHosts = true
         let errors = await hosts.refresh()
         for e in errors { append("Host list: \(e)") }
@@ -197,14 +230,14 @@ final class AppModel {
         refreshingHosts = false
     }
 
-    func linkSelected() {
+    package func linkSelected() {
         normalizeSelection()
         guard let m = selectedModule.first else { return }
         gateway.link(name: selectedName, module: m)
     }
 
     /// Accepts "REF001-E", "REF001 E", "ref001e" typed in the reflector field: splits off the module letter.
-    func normalizeSelection() {
+    package func normalizeSelection() {
         var t = selectedName.uppercased().filter { $0.isLetter || $0.isNumber }
         if t.count == 7, let m = t.last, m.isLetter {
             selectedModule = String(m)
@@ -214,12 +247,12 @@ final class AppModel {
         if let k = ReflectorKind.from(name: t), k != selectedKind { selectedKind = k }
     }
 
-    func setCallsign(_ s: String) {
+    package func setCallsign(_ s: String) {
         settings.callsign = String(s.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(8))
     }
 
     /// "XLX007 B" or "XLX007B".
-    func link(favorite: String) {
+    package func link(favorite: String) {
         let t = favorite.uppercased().replacingOccurrences(of: " ", with: "")
         guard t.count >= 7, let m = t.last else { return }
         let name = String(t.dropLast())
@@ -229,64 +262,64 @@ final class AppModel {
         gateway.link(name: name, module: m)
     }
 
-    func unlink() { gateway.unlink() }
+    package func unlink() { gateway.unlink() }
 
     // MARK: DMR
 
-    func refreshMasters() async {
+    package func refreshMasters() async {
         do { bmMasters = try await BMMasters.fetch() } catch { append("BrandMeister master list: \(error.localizedDescription)") }
     }
 
-    func selectMaster(_ m: BMMaster) {
+    package func selectMaster(_ m: BMMaster) {
         settings.dmr.masterName = "BM \(m.id)"
         settings.dmr.host = m.address
         settings.dmr.port = 62031
     }
 
-    func connectDMR() {
+    package func connectDMR() {
         if settings.dmr.callsign.isEmpty { settings.dmr.callsign = settings.callsign }
         gateway.connectDMR()
     }
 
-    func disconnectDMR() { gateway.disconnectDMR() }
+    package func disconnectDMR() { gateway.disconnectDMR() }
 
     // MARK: YSF / FCS / P25 / NXDN
 
-    func reloadModeEntries() {
+    package func reloadModeEntries() {
         var m: [ModeNetwork: [ModeHostEntry]] = [:]
         for n in ModeNetwork.allCases { m[n] = modeHosts.entries(n) }
         modeEntries = m
     }
 
-    func refreshModeHosts() async {
+    package func refreshModeHosts() async {
         refreshingModeHosts = true
         for e in await modeHosts.refresh() { append("Host list: \(e)") }
         reloadModeEntries()
         refreshingModeHosts = false
     }
 
-    func selectedEntry(_ n: ModeNetwork) -> ModeHostEntry? {
+    package func selectedEntry(_ n: ModeNetwork) -> ModeHostEntry? {
         guard let id = modeSelection[n.rawValue] else { return nil }
         return modeEntries[n]?.first { $0.id == id }
     }
 
     /// M17 reflector module to link to.
-    var m17Module: String = UserDefaults.standard.string(forKey: "m17Module") ?? "A" {
+    package var m17Module: String = UserDefaults.standard.string(forKey: "m17Module") ?? "A" {
         didSet { UserDefaults.standard.set(m17Module, forKey: "m17Module") }
     }
 
-    func linkMode() {
+    package func linkMode() {
         guard let n = currentModeNetwork, let e = selectedEntry(n) else { return }
         var t = e.target(n)
         if n == .m17 { t.module = m17Module }
         gateway.linkMode(t)
     }
 
-    func unlinkMode() { gateway.unlinkMode() }
+    package func unlinkMode() { gateway.unlinkMode() }
 
-    var selectedFavoriteKey: String { Text.pad(selectedName, 7) + selectedModule }
+    package var selectedFavoriteKey: String { Text.pad(selectedName, 7) + selectedModule }
 
-    func toggleFavorite(_ key: String) {
+    package func toggleFavorite(_ key: String) {
         if let i = favorites.firstIndex(of: key) { favorites.remove(at: i) } else { favorites.append(key) }
     }
 
@@ -361,15 +394,15 @@ final class AppModel {
         }
     }
 
-    func append(_ s: String) {
+    package func append(_ s: String) {
         log.append(LogLine(date: Date(), text: s))
         if log.count > 3000 { log.removeFirst(log.count - 3000) }
     }
 
-    func clearLog() { log.removeAll() }
+    package func clearLog() { log.removeAll() }
 
     /// radioid.net callsign lookup.
-    func lookupName(_ call: String) async {
+    package func lookupName(_ call: String) async {
         let base = call.split(separator: "/").first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? call
         guard names[base] == nil, !base.isEmpty,
               let url = URL(string: "https://radioid.net/api/dmr/user/?callsign=\(base.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? base)")
@@ -383,10 +416,10 @@ final class AppModel {
         names[base] = [who, whereFrom].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    func dmrCallsign(_ id: UInt32) -> String { dmrCalls[id].flatMap { $0.isEmpty ? nil : $0 } ?? String(id) }
+    package func dmrCallsign(_ id: UInt32) -> String { dmrCalls[id].flatMap { $0.isEmpty ? nil : $0 } ?? String(id) }
 
     /// radioid.net lookup by DMR ID: callsign + name.
-    func lookupDMRId(_ id: UInt32) async {
+    package func lookupDMRId(_ id: UInt32) async {
         guard dmrCalls[id] == nil, let url = URL(string: "https://radioid.net/api/dmr/user/?id=\(id)") else { return }
         dmrCalls[id] = ""
         struct R: Decodable { struct U: Decodable { var callsign: String?; var fname: String?; var surname: String?; var city: String?; var country: String? }; var results: [U]? }
@@ -400,7 +433,7 @@ final class AppModel {
         if talker.call == String(id) { talker.call = cs }
     }
 
-    func name(for call: String) -> String? {
+    package func name(for call: String) -> String? {
         let base = call.split(separator: "/").first.map(String.init) ?? call
         let n = names[base]
         return (n?.isEmpty ?? true) ? nil : n
@@ -420,5 +453,16 @@ final class AppModel {
     private static func load<T: Decodable>(_ key: String) -> T? {
         guard let d = UserDefaults.standard.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(T.self, from: d)
+    }
+}
+
+extension TransportState {
+    package var label: String {
+        switch self {
+        case .idle: return "Not connected"
+        case .connecting: return "Connecting…"
+        case .connected: return "Connected"
+        case .disconnected(let why): return why.map { "Disconnected: \($0)" } ?? "Disconnected"
+        }
     }
 }

@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(Network)
 import Network
+#endif
 
 public enum ReflectorKind: String, CaseIterable, Codable, Sendable, Identifiable {
     case xlx = "XLX"
@@ -117,6 +119,7 @@ public protocol ReflectorClient: AnyObject {
     func endTX()
 }
 
+#if canImport(Network)
 /// UDP "connection" to one reflector host:port on Network.framework, callbacks on `queue`.
 final class UDPLink {
     private let connection: NWConnection
@@ -170,6 +173,10 @@ final class UDPLink {
         connection.cancel()
     }
 }
+#else
+/// Linux and Windows: the same interface on a PortableSocket.
+typealias UDPLink = SocketUDPLink
+#endif
 
 /// Network → radio sequence checking with lost-frame fill (DCSConnection/DPLUSconnection.processNumber +
 /// handleMissingNumbers). Gaps under 10 frames are filled with null AMBE, with sync on slot 0.

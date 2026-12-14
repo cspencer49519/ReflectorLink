@@ -2,22 +2,72 @@
 
 [![CI](https://github.com/cspencer49519/ReflectorLink/actions/workflows/ci.yml/badge.svg)](https://github.com/cspencer49519/ReflectorLink/actions/workflows/ci.yml)
 
-A macOS digital-voice hotspot app for the Kenwood **TH-D74** (on [OpenD74](https://github.com/cspencer49519/OpenD74)
+A digital-voice hotspot app for macOS, Linux and Windows for the Kenwood **TH-D74** (on [OpenD74](https://github.com/cspencer49519/OpenD74)
 firmware, menu 997 = MMDVM Terminal) and **TH-D75** (Reflector TERM mode), over USB or Bluetooth. The radio does all
-the vocoding; the Mac speaks the MMDVM modem protocol to it and links to D-STAR reflectors (REF, XRF, DCS, XLX), DMR
+the vocoding; the computer speaks the MMDVM modem protocol to it and links to D-STAR reflectors (REF, XRF, DCS, XLX), DMR
 (BrandMeister / DMR+), YSF and FCS, P25, NXDN and M17 networks.
 
+## Download
+
+Each [release](https://github.com/cspencer49519/ReflectorLink/releases) has:
+
+| File | Runs on |
+|---|---|
+| `ReflectorLink-<version>-macOS.zip` | macOS 14 or later (ad-hoc signed: right-click → Open the first time) |
+| `ReflectorLink-<version>-linux-x86_64.tar.gz`, `…-linux-aarch64.tar.gz` | Linux with GTK 4.12 or later (Ubuntu 24.04, Debian 13, Fedora 39 or later) |
+| `ReflectorLink-<version>-windows-x64.zip` | Windows 10 or 11 (unzip and run `ReflectorLink.exe`) |
+
+Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed.
+
 ## Build and run
+
+### macOS (SwiftUI)
 
 ```sh
 ./scripts/build-app.sh          # → build/ReflectorLink.app (ad-hoc signed)
 open build/ReflectorLink.app
-swift test                      # protocol unit tests + an end-to-end gateway loopback test
+swift test                      # protocol unit tests + end-to-end loopback tests
 ```
 
-1. Settings (⌘,): set your callsign. Gateway module defaults to D.
-2. Radio card: pick the `cu.usbmodem…` port (Kenwood ports are listed first) or the paired radio under
-   *Bluetooth (RFCOMM)*, then Connect. The modem line should read `OpenD74 TH-D74 MMDVM D-Star terminal`.
+### Linux (GTK 4)
+
+```sh
+sudo apt install libgtk-4-dev   # plus a Swift 6 toolchain from swift.org
+swift build -c release --product reflectorlink && .build/release/reflectorlink
+./scripts/package-linux.sh      # → dist/ReflectorLink-dev-linux-<arch>.tar.gz
+```
+
+USB: the radio appears as `/dev/ttyACM0` (listed by its `/dev/serial/by-id` name); add yourself to the `dialout`
+group if it can't be opened. Bluetooth: pair the radio with `bluetoothctl`, and it shows up in the port menu (the
+app finds its Serial Port channel by SDP and opens an RFCOMM socket). An `rfcomm` tty you bind yourself also works.
+The hotspot password is kept in `~/.config/ReflectorLink/secrets.json` with mode 0600.
+
+### Windows (Win32)
+
+```powershell
+swift build -c release --product ReflectorLink    # Swift 6 toolchain from swift.org
+./scripts/package-windows.ps1                     # → dist\ReflectorLink-dev-windows-x64.zip (with the Swift runtime)
+```
+
+USB: the radio is a COM port (Kenwood ports are listed first). Bluetooth: pair the radio in Windows settings, and it
+shows up in the port menu (Windows finds the Serial Port service); a Bluetooth COM port also works. The hotspot password is kept in the
+Credential Manager.
+
+### Code layout
+
+| Target | What |
+|---|---|
+| `MMDVMCore` | MMDVMHost's YSF, P25, NXDN, M17 and DMR classes (C++) |
+| `DStarCore` | MMDVM framing, gateway, reflector and network clients, transports (portable Swift) |
+| `PlatformIO` | Serial-port discovery, Win32 serial I/O, Bluetooth SPP sockets (C, Linux and Windows) |
+| `AppCore` | The app model every front end shares |
+| `ReflectorLink` / `ReflectorLinkGTK` / `ReflectorLinkWin` | SwiftUI / GTK 4 / Win32 front ends |
+
+### First run
+
+1. Settings: set your callsign. Gateway module defaults to D.
+2. Radio card: pick the radio's port (Kenwood ports are listed first) or the paired radio under Bluetooth, then
+   Connect. The modem line should read `OpenD74 TH-D74 MMDVM D-Star terminal`.
 3. Reflector card: choose XLX/REF/XRF/DCS, a reflector and a module, then Link. Or link from the radio itself:
    UR = `XLX007BL` links, `       U` unlinks, `       I` speaks the link status.
 
@@ -33,8 +83,8 @@ swift test                      # protocol unit tests + an end-to-end gateway lo
 | Slow data: text, D-PRS with CRC check, text encoder | `SlowData.swift` |
 | Spoken announcements (ircDDBGateway's `en_US.ambe`) | `Announcer.swift`, copied into the bundle by the build script |
 | APRS-IS uplink for D-PRS (default rotate.aprs2.net) | `APRSClient.swift` |
-| Reflector host lists (cached in ~/Library/Application Support/ReflectorLink) | `HostList.swift` |
-| Bluetooth (IOBluetooth RFCOMM) / USB serial (VID 0x2166, 115200 8N1) | `BluetoothTransport.swift` / `SerialPortTransport` |
+| Reflector host lists (cached in the app-support folder: ~/Library/Application Support, ~/.local/share or %APPDATA%) | `HostList.swift` |
+| Bluetooth (IOBluetooth RFCOMM on macOS, sockets elsewhere) / USB serial (VID 0x2166, 115200 8N1) | `BluetoothTransport.swift`, `PlatformIO` / `Transport.swift` |
 | Last heard, favorites, radioid.net lookup | `Gateway` events → `AppModel` |
 
 Notes:
@@ -52,7 +102,7 @@ Switch the dashboard to **DMR**, set your DMR ID, hotspot suffix and BrandMeiste
 the password goes in the Keychain), pick a master and Connect. The talkgroup is whatever the radio transmits to;
 keying up links it dynamically on BrandMeister (TG 9990 is the parrot).
 
-The Mac plays the part of MMDVMHost + DMRGateway for a **simplex (DMO) hotspot on TS2**, ported from G4KLX's code:
+The app plays the part of MMDVMHost + DMRGateway for a **simplex (DMO) hotspot on TS2**, ported from G4KLX's code:
 
 | Source (G4KLX, GPL-2.0) | Here |
 |---|---|

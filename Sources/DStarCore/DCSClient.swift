@@ -11,8 +11,16 @@ import Foundation
 ///     46..57 AMBE+slow, 58..60 frame counter (LE24), 61..63 01 00 21, 64.. client text.
 public final class DCSClient: ReflectorClientBase, ReflectorClient {
     /// Shown in the reflector's dashboard.
-    public static var clientBadge = "<table border=\"0\" width=\"95%\"><tr><td width=\"100%\"><font size=\"2\"><b>ReflectorLink</b> for macOS</font></td></tr></table>"
-    public static var clientText = "ReflectorLink macOS   "
+    public static var clientBadge = "<table border=\"0\" width=\"95%\"><tr><td width=\"100%\"><font size=\"2\"><b>ReflectorLink</b> for \(osName)</font></td></tr></table>"
+    public static var clientText = Text.pad("ReflectorLink \(osName)", 22)
+
+    #if os(Windows)
+    static let osName = "Windows"
+    #elseif os(Linux)
+    static let osName = "Linux"
+    #else
+    static let osName = "macOS"
+    #endif
 
     private var lastKeepalive = Date.distantPast
     private var rxSession: Int?

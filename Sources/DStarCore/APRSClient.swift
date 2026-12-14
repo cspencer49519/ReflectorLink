@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(Network)
 import Network
+#endif
 
 /// APRS-IS uplink for D-PRS positions heard from the radio. Reconnects every 20 s.
 public final class APRSClient {
@@ -7,7 +9,11 @@ public final class APRSClient {
     private let port: UInt16
     private let callsign: String
     private let queue: DispatchQueue
+    #if canImport(Network)
     private var conn: NWConnection?
+    #else
+    private var sock: PortableSocket?
+    #endif
     private var stopped = false
     private(set) var connected = false
     public var onLog: ((String) -> Void)?
@@ -34,6 +40,7 @@ public final class APRSClient {
         return hash & 0x7FFF
     }
 
+#if canImport(Network)
     public func connect() {
         guard !stopped else { return }
         let c = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
@@ -66,12 +73,57 @@ public final class APRSClient {
         }
     }
 
+#else
+    public func connect() {
+        guard !stopped else { return }
+        let t = Thread { [self] in run() }
+        t.name = "aprs-is"
+        t.start()
+    }
+
+    /// Linux and Windows: a blocking TCP socket on its own thread.
+    private func run() {
+        guard let addr = PortableSocket.resolve(host, port: port, stream: true),
+              let s = PortableSocket(family: addr.family, stream: true), s.connect(addr) else {
+            queue.async { [self] in
+                onLog?("APRS-IS: cannot connect to \(host):\(port)")
+                retry()
+            }
+            return
+        }
+        let ok: Bool = queue.sync {
+            guard !stopped else { return false }
+            sock = s
+            connected = true
+            onLog?("APRS-IS connected to \(host)")
+            s.send(Array("user \(callsign) pass \(APRSClient.passcode(callsign)) vers ReflectorLink 1.0\r\n".utf8))
+            return true
+        }
+        guard ok else { s.close(); return }
+        while true {
+            if case .closed = s.receive(timeoutMs: 1000) { break }
+            if queue.sync(execute: { stopped }) { break }
+        }
+        s.close()
+        queue.async { [self] in
+            connected = false
+            sock = nil
+            retry()
+        }
+    }
+
+#endif
     private func retry() {
         guard !stopped else { return }
+        #if canImport(Network)
         conn = nil
+        #else
+        sock = nil
+        #endif
         queue.asyncAfter(deadline: .now() + 20) { [weak self] in self?.connect() }
     }
 
+#if canImport(Network)
     public func send(packet: String) {
         guard connected, let c = conn else { return }
         c.send(content: (packet + "\r\n").data(using: .utf8), completion: .idempotent)
@@ -83,4 +135,17 @@ public final class APRSClient {
         conn?.cancel()
         conn = nil
     }
+#else
+    public func send(packet: String) {
+        guard connected, let s = sock else { return }
+        s.send(Array((packet + "\r\n").utf8))
+        onLog?("APRS-IS ← \(packet)")
+    }
+
+    public func disconnect() {
+        stopped = true
+        sock?.close()
+        sock = nil
+    }
+#endif
 }

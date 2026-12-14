@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import Testing
 @testable import DStarCore
@@ -44,49 +43,31 @@ final class FakeOpenD74: RadioTransport, @unchecked Sendable {
 
 /// Minimal DCS reflector on 127.0.0.1:30051.
 final class FakeDCSReflector: @unchecked Sendable {
-    let fd: Int32
-    private var peer = sockaddr_in()
-    private var peerLen = socklen_t(MemoryLayout<sockaddr_in>.size)
+    let sock: PortableSocket
+    private var peer: SocketAddress?
     private let lock = NSLock()
     private(set) var packets: [[UInt8]] = []
     private var running = true
 
     init?() {
-        fd = socket(AF_INET, SOCK_DGRAM, 0)
-        var a = sockaddr_in()
-        a.sin_family = sa_family_t(AF_INET)
-        a.sin_port = in_port_t(30051).bigEndian
-        a.sin_addr.s_addr = inet_addr("127.0.0.1")
-        var one: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, socklen_t(MemoryLayout<Int32>.size))
-        let r = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
-        guard r == 0 else { close(fd); return nil }
-        var tv = timeval(tv_sec: 0, tv_usec: 100_000)
-        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+        guard let s = PortableSocket(), s.bind(PortableSocket.loopback(port: 30051)) else { return nil }
+        sock = s
         Thread { self.loop() }.start()
     }
 
     private func loop() {
-        var buf = [UInt8](repeating: 0, count: 2048)
         while lock.withLock({ running }) {
-            var from = sockaddr_in()
-            var len = socklen_t(MemoryLayout<sockaddr_in>.size)
-            let n = withUnsafeMutablePointer(to: &from) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(fd, &buf, buf.count, 0, $0, &len) }
-            }
-            guard n > 0 else { continue }
-            let p = Array(buf[0..<n])
-            lock.withLock { packets.append(p); peer = from; peerLen = len }
-            if n == 519 {  // login → ACK
+            guard case .data(let p, let from) = sock.receive(timeoutMs: 100) else { continue }
+            lock.withLock { packets.append(p); peer = from }
+            if p.count == 519 {  // login → ACK
                 send(Array(p[0..<10]) + Array("ACK".utf8) + [0])
             }
         }
     }
 
     func send(_ b: [UInt8]) {
-        var p = lock.withLock { peer }
-        let l = lock.withLock { peerLen }
-        _ = withUnsafePointer(to: &p) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, b, b.count, 0, $0, l) } }
+        guard let p = lock.withLock({ peer }) else { return }
+        sock.send(b, to: p)
     }
 
     func voice(session: UInt16, seq: UInt8, end: Bool = false) -> [UInt8] {
@@ -105,7 +86,7 @@ final class FakeDCSReflector: @unchecked Sendable {
 
     func stop() {
         lock.withLock { running = false }
-        close(fd)
+        sock.close()
     }
 }
 

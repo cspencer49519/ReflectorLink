@@ -1,5 +1,3 @@
-import CryptoKit
-import Darwin
 import Foundation
 import Testing
 @testable import DStarCore
@@ -42,12 +40,11 @@ final class FakeDMRModem: RadioTransport, @unchecked Sendable {
 
 /// A BrandMeister master on 127.0.0.1.
 final class FakeMaster: @unchecked Sendable {
-    let fd: Int32
+    let sock: PortableSocket
     let port: UInt16
     let password: String
     private let lock = NSLock()
-    private var peer = sockaddr_in()
-    private var peerLen = socklen_t(0)
+    private var peer: SocketAddress?
     private var running = true
     private(set) var log: [String] = []
     private(set) var dmrd: [DMRPacket] = []
@@ -57,33 +54,22 @@ final class FakeMaster: @unchecked Sendable {
     init?(port: UInt16, password: String) {
         self.port = port
         self.password = password
-        fd = socket(AF_INET, SOCK_DGRAM, 0)
-        var a = sockaddr_in()
-        a.sin_family = sa_family_t(AF_INET)
-        a.sin_port = port.bigEndian
-        a.sin_addr.s_addr = inet_addr("127.0.0.1")
-        let r = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
-        guard r == 0 else { close(fd); return nil }
-        var tv = timeval(tv_sec: 0, tv_usec: 100_000)
-        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+        guard let s = PortableSocket(), s.bind(PortableSocket.loopback(port: port)) else { return nil }
+        sock = s
         Thread { self.loop() }.start()
     }
 
     private func loop() {
-        var buf = [UInt8](repeating: 0, count: 2048)
         while lock.withLock({ running }) {
-            var from = sockaddr_in()
-            var len = socklen_t(MemoryLayout<sockaddr_in>.size)
-            let n = withUnsafeMutablePointer(to: &from) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(fd, &buf, buf.count, 0, $0, &len) } }
-            guard n > 0 else { continue }
-            let p = Array(buf[0..<n])
-            lock.withLock { peer = from; peerLen = len }
+            guard case .data(let p, let from) = sock.receive(timeoutMs: 100) else { continue }
+            let n = p.count
+            lock.withLock { peer = from }
             let tag = String(decoding: p.prefix(7), as: UTF8.self)
             let id = Array(p.count >= 8 ? p[4..<8] : [])
             if tag.hasPrefix("RPTL") {
                 note("RPTL"); send(Array("RPTACK".utf8) + salt)
             } else if tag.hasPrefix("RPTK") {
-                let want = Array(SHA256.hash(data: Data(salt + Array(password.utf8))))
+                let want = SHA256.hash(salt + Array(password.utf8))
                 if Array(p[8..<40]) == want { note("RPTK ok"); send(Array("RPTACK".utf8) + id) } else { note("RPTK bad"); send(Array("MSTNAK".utf8) + id) }
             } else if tag.hasPrefix("RPTC") && !tag.hasPrefix("RPTCL") {
                 lock.withLock { configLength = n - 8 }
@@ -101,16 +87,15 @@ final class FakeMaster: @unchecked Sendable {
     private func note(_ s: String) { lock.withLock { log.append(s) } }
 
     func send(_ b: [UInt8]) {
-        var p = lock.withLock { peer }
-        let l = lock.withLock { peerLen }
-        _ = withUnsafePointer(to: &p) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, b, b.count, 0, $0, l) } }
+        guard let p = lock.withLock({ peer }) else { return }
+        sock.send(b, to: p)
     }
 
     var snapshot: (log: [String], dmrd: [DMRPacket], config: Int) { lock.withLock { (log, dmrd, configLength) } }
 
     func stop() {
         lock.withLock { running = false }
-        close(fd)
+        sock.close()
     }
 }
 

@@ -1,10 +1,11 @@
+import AppCore
 import AppKit
 import DStarCore
 import SwiftUI
 
 @main
 struct ReflectorLinkApp: App {
-    @State private var model = AppModel()
+    @State private var model = AppModel(bluetooth: MacBluetooth())
 
     var body: some Scene {
         WindowGroup("ReflectorLink", id: "main") {
@@ -64,16 +65,5 @@ struct MenuBarContent: View {
         }
         Button("Quit") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
-    }
-}
-
-extension TransportState {
-    var label: String {
-        switch self {
-        case .idle: return "Not connected"
-        case .connecting: return "Connecting…"
-        case .connected: return "Connected"
-        case .disconnected(let why): return why.map { "Disconnected: \($0)" } ?? "Disconnected"
-        }
     }
 }

@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import MMDVMCore
 import Testing
@@ -44,10 +43,9 @@ final class FakeMultiModem: RadioTransport, @unchecked Sendable {
 final class FakeParrot: @unchecked Sendable {
     enum Kind { case ysf, fcs, p25, nxdn, m17 }
     let kind: Kind
-    let fd: Int32
+    let sock: PortableSocket
     private let lock = NSLock()
-    private var peer = sockaddr_in()
-    private var peerLen = socklen_t(0)
+    private var peer: SocketAddress?
     private var running = true
     private(set) var stream: [[UInt8]] = []
     private(set) var control: [[UInt8]] = []
@@ -56,15 +54,8 @@ final class FakeParrot: @unchecked Sendable {
 
     init?(kind: Kind, port: UInt16) {
         self.kind = kind
-        fd = socket(AF_INET, SOCK_DGRAM, 0)
-        var a = sockaddr_in()
-        a.sin_family = sa_family_t(AF_INET)
-        a.sin_port = port.bigEndian
-        a.sin_addr.s_addr = inet_addr("127.0.0.1")
-        let r = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
-        guard r == 0 else { close(fd); return nil }
-        var tv = timeval(tv_sec: 0, tv_usec: 20_000)
-        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+        guard let s = PortableSocket(), s.bind(PortableSocket.loopback(port: port)) else { return nil }
+        sock = s
         Thread { self.loop() }.start()
     }
 
@@ -79,14 +70,9 @@ final class FakeParrot: @unchecked Sendable {
     }
 
     private func loop() {
-        var buf = [UInt8](repeating: 0, count: 2048)
         while lock.withLock({ running }) {
-            var from = sockaddr_in()
-            var len = socklen_t(MemoryLayout<sockaddr_in>.size)
-            let n = withUnsafeMutablePointer(to: &from) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(fd, &buf, buf.count, 0, $0, &len) } }
-            if n > 0 {
-                let p = Array(buf[0..<n])
-                lock.withLock { peer = from; peerLen = len }
+            if case .data(let p, let from) = sock.receive(timeoutMs: 20) {
+                lock.withLock { peer = from }
                 if isData(p) {
                     lock.withLock { stream.append(p); lastData = Date() }
                 } else {
@@ -110,23 +96,22 @@ final class FakeParrot: @unchecked Sendable {
             }
             for p in replay {
                 send(p)
-                usleep(kind == .p25 ? 20_000 : 40_000)
+                Thread.sleep(forTimeInterval: kind == .p25 ? 0.02 : 0.04)
             }
             if !replay.isEmpty { lock.withLock { replayed += replay.count } }
         }
     }
 
     func send(_ b: [UInt8]) {
-        var p = lock.withLock { peer }
-        let l = lock.withLock { peerLen }
-        _ = withUnsafePointer(to: &p) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, b, b.count, 0, $0, l) } }
+        guard let p = lock.withLock({ peer }) else { return }
+        sock.send(b, to: p)
     }
 
     var snapshot: (stream: [[UInt8]], control: [[UInt8]], replayed: Int) { lock.withLock { (stream: stream, control: control, replayed: replayed) } }
 
     func stop() {
         lock.withLock { running = false }
-        close(fd)
+        sock.close()
     }
 }
 

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public struct ModeHostEntry: Codable, Hashable, Identifiable, Sendable {
     /// YSF designator (5 digits), FCS room ("FCS00290"), or P25/NXDN talkgroup.

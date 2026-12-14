@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-test:
+  macos:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -49,4 +49,99 @@ jobs:
         with:
           path: ReflectorLink.zip
           archive: false
+          retention-days: 14
+
+  linux:
+    runs-on: ubuntu-24.04
+    container: swift:6.4.3-noble
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: GTK 4 and Xvfb
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libgtk-4-dev pkg-config xvfb imagemagick fonts-dejavu-core adwaita-icon-theme dbus
+          swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: Package
+        run: VERSION=ci ./scripts/package-linux.sh
+
+      # Starts the packaged app on a virtual display: it must still be running after 15 s.
+      - name: Smoke test
+        shell: bash
+        run: |
+          export HOME=$(mktemp -d) DISPLAY=:99
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
+          sleep 2
+          dbus-run-session -- dist/ReflectorLink-ci-linux-x86_64/bin/reflectorlink > app.log 2>&1 &
+          pid=$!
+          sleep 15
+          import -window root linux-screenshot.png
+          kill -0 $pid || { cat app.log; exit 1; }
+          kill $pid
+          cat app.log
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: linux
+          path: |
+            dist/*.tar.gz
+            linux-screenshot.png
+          retention-days: 14
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: compnerd/gha-setup-swift@v0.5.1
+        with:
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
+
+      - name: Toolchain
+        run: swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: Package
+        run: ./scripts/package-windows.ps1
+        env:
+          VERSION: ci
+
+      # Starts the packaged app: it must still be running after 15 s; the screenshot shows the window.
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath 'dist\ReflectorLink-ci-windows-x64\ReflectorLink.exe' -PassThru
+          Start-Sleep 15
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\windows-screenshot.png")
+          if ($p.HasExited) { throw "ReflectorLink exited with code $($p.ExitCode)" }
+          Stop-Process $p
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows
+          path: |
+            dist/*.zip
+            windows-screenshot.png
           retention-days: 14

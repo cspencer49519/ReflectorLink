@@ -1,23 +1,21 @@
+import AppCore
 import DStarCore
 import Foundation
 import IOBluetooth
 
-struct BluetoothDeviceInfo: Identifiable, Hashable {
-    var address: String
-    var name: String
-    var id: String { address }
-    var isKenwood: Bool { name.uppercased().hasPrefix("TH-D7") }
-}
-
-enum BluetoothDevices {
-    /// Paired Classic devices, Kenwood radios first.
-    static func paired() -> [BluetoothDeviceInfo] {
+/// Paired devices and RFCOMM channels through IOBluetooth.
+struct MacBluetooth: BluetoothSupport {
+    func paired() -> [BluetoothDeviceInfo] {
         let devs = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
         return devs.compactMap { d in
             guard let a = d.addressString else { return nil }
             return BluetoothDeviceInfo(address: a, name: d.name ?? a)
         }
         .sorted { ($0.isKenwood ? 0 : 1, $0.name) < ($1.isKenwood ? 0 : 1, $1.name) }
+    }
+
+    func transport(address: String, name: String) -> RadioTransport {
+        BluetoothTransport(address: address, name: name)
     }
 }
 

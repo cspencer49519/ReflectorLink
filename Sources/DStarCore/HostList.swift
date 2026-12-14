@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Reflector name → host for XLX, REF, XRF and DCS, from public host lists, cached on disk.
 public final class HostList: @unchecked Sendable {
