@@ -1,0 +1,4 @@
+dmr_oracle.cpp compiles MMDVMHost's DMR FEC classes unchanged and prints Fixtures/dmr_vectors.json:
+
+  R=/path/to/MMDVMHost  # a checkout of github.com/g4klx/MMDVMHost; stub nlohmann/json.hpp in ./shim
+  clang++ -std=c++17 -DUSE_DMR -Ishim -I$R dmr_oracle.cpp $R/{BPTC19696,Hamming,RS129,Golay2087,QR1676,DMRFullLC,DMRLC,DMRSlotType,DMREMB,DMREmbeddedData,CRC,Utils,Sync}.cpp -o oracle
