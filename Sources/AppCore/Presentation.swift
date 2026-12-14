@@ -123,11 +123,14 @@ extension AppModel {
     package var dmrNeedsSetup: Bool { settings.dmr.dmrId == 0 || dmrPassword.isEmpty }
 
     package var dmrInfo: String? {
-        settings.dmr.dmrId > 0
-            ? "Hotspot ID \(settings.dmr.repeaterId) · colour code \(settings.dmr.colorCode) · simplex, TS2" : nil
+        let d = settings.dmr
+        guard d.dmrId > 0 else { return nil }
+        let listen = d.talkgroup > 0 ? " · listening to TG \(d.talkgroup)" : ""
+        return d.openTerminal ? "DMR ID \(d.dmrId) · Open DMR Terminal\(listen)"
+            : "Hotspot ID \(d.repeaterId) · colour code \(d.colorCode) · simplex, TS2"
     }
 
-    package static let dmrHelp = "Pick the talkgroup on the radio; keying up links it on BrandMeister (TG 9990 is the parrot)."
+    package static let dmrHelp = "Pick the talkgroup on the radio; keying up on it subscribes you to it on BrandMeister (TG 9990 is the parrot)."
 
     // MARK: YSF / FCS / P25 / NXDN / M17
 

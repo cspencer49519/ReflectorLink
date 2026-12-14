@@ -200,7 +200,7 @@ public final class Gateway: @unchecked Sendable {
 
     // DMR
     private var dmrBridge = DMRBridge(colorCode: 1)
-    private var homebrew: HomebrewClient?
+    private var homebrew: DMRNetworkClient?
     private var dmrPassword = ""
     private var dmrSpace = 0
 
@@ -533,13 +533,15 @@ public final class Gateway: @unchecked Sendable {
             onEvent?(.dmrLink(state: .failed("no hotspot password"), master: c.masterName))
             return
         }
-        let h = HomebrewClient(config: c, password: dmrPassword, queue: queue)
+        let h: DMRNetworkClient = c.openTerminal
+            ? OpenTerminalClient(config: c, password: dmrPassword, queue: queue)
+            : HomebrewClient(config: c, password: dmrPassword, queue: queue)
         h.onEvent = { [weak self, weak h] ev in
             guard let self, let h, self.homebrew === h else { return }
             switch ev {
             case .state(let st):
                 self.onEvent?(.dmrLink(state: st, master: c.masterName))
-                if case .linked = st { self.log("Logged in to BrandMeister \(c.masterName) as \(c.repeaterId)") }
+                if case .linked = st { self.log("Logged in to BrandMeister \(c.masterName) as \(c.loginId)\(c.openTerminal ? " (Open DMR Terminal)" : "")") }
             case .data(let p):
                 self.dmrBridge.fromNetwork(p)
                 if self.dmrBridge.isNetActive { self.lastRX = Date() }
@@ -550,7 +552,7 @@ public final class Gateway: @unchecked Sendable {
             }
         }
         homebrew = h
-        log("Connecting to BrandMeister \(c.masterName) (\(c.host):\(c.port)) as \(c.repeaterId)")
+        log("Connecting to BrandMeister \(c.masterName) (\(c.host):\(c.openTerminal ? c.openTerminalPort : c.port)) as \(c.loginId)\(c.openTerminal ? " with the Open DMR Terminal Protocol" : "")")
         h.start()
     }
 

@@ -413,11 +413,10 @@ struct BrandMeisterCard: View {
                 Circle().fill(model.dmrLinkState == .linked ? .green : (model.dmrLinkState.isActive ? .orange : .secondary)).frame(width: 8, height: 8)
                 Text(model.dmrLinkState.label).font(.callout).foregroundStyle(.secondary)
             }
-            if cfg.dmrId > 0 {
-                Text("Hotspot ID \(String(cfg.repeaterId)) · colour code \(cfg.colorCode) · simplex, TS2")
-                    .font(.caption.monospaced()).foregroundStyle(.secondary)
+            if let info = model.dmrInfo {
+                Text(info).font(.caption.monospaced()).foregroundStyle(.secondary)
             }
-            Text("Pick the talkgroup on the radio; keying up links it on BrandMeister (TG 9990 is the parrot).")
+            Text(AppModel.dmrHelp)
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

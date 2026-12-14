@@ -81,11 +81,12 @@ final class SettingsWindow {
         page()
         section("BrandMeister")
         spin("DMR ID", 0, 16_777_215, 1, get: { Double($0.settings.dmr.dmrId) }, set: { $0.settings.dmr.dmrId = UInt32($1) })
-        spin("Hotspot suffix (ESSID, 0 = none)", 0, 99, 1, get: { Double($0.settings.dmr.essid) }, set: { $0.settings.dmr.essid = UInt8($1) })
         password("Hotspot password", get: { $0.dmrPassword }, set: { $0.dmrPassword = $1 })
         entry("Callsign", mono: true, get: { $0.settings.dmr.callsign }, set: { $0.settings.dmr.callsign = $1 })
-        note { m in
-            "The hotspot password is the one set in BrandMeister SelfCare, not your account password. It is stored \(SettingsWindow.secretPlace). Hotspot ID: \(m.settings.dmr.repeaterId)."
+        spin("Talkgroup to listen to (0 = none)", 0, 16_777_215, 1, get: { Double($0.settings.dmr.talkgroup) },
+             set: { $0.settings.dmr.talkgroup = UInt32($1) })
+        note { _ in
+            "ReflectorLink connects with BrandMeister's Open DMR Terminal Protocol as your plain DMR ID. The password is the hotspot security password set in BrandMeister SelfCare, not your account password; it is stored \(SettingsWindow.secretPlace). Keying up on a talkgroup subscribes you to it."
         }
         section("Air interface")
         spin("Colour code", 0, 15, 1, get: { Double($0.settings.dmr.colorCode) }, set: { $0.settings.dmr.colorCode = UInt8($1) })

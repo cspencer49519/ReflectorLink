@@ -37,8 +37,47 @@ public struct DMRNetworkConfig: Codable, Equatable, Sendable {
     public var url = ""
     /// Optional RPTO options string (DMR+/FreeDMR style, e.g. "TS2=91;").
     public var options = ""
+    /// BrandMeister's Open DMR Terminal Protocol (Rewind, UDP 54006, plain DMR ID) instead of the MMDVM Homebrew
+    /// hotspot protocol. BrandMeister refuses terminals that log in as hotspots.
+    public var openTerminal = true
+    public var openTerminalPort: UInt16 = 54006
+    /// Talkgroup subscribed after an Open DMR Terminal login (0 = none); keying up on a talkgroup switches to it.
+    public var talkgroup: UInt32 = 0
 
     public init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case masterName, host, port, dmrId, essid, callsign, colorCode, rxFrequency, txFrequency, latitude, longitude
+        case location, description, url, options, openTerminal, openTerminalPort, talkgroup
+    }
+
+    /// Every field is optional so settings saved by older versions keep their values.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = DMRNetworkConfig()
+        func v<T: Decodable>(_ k: CodingKeys, _ def: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? def }
+        masterName = v(.masterName, d.masterName)
+        host = v(.host, d.host)
+        port = v(.port, d.port)
+        dmrId = v(.dmrId, d.dmrId)
+        essid = v(.essid, d.essid)
+        callsign = v(.callsign, d.callsign)
+        colorCode = v(.colorCode, d.colorCode)
+        rxFrequency = v(.rxFrequency, d.rxFrequency)
+        txFrequency = v(.txFrequency, d.txFrequency)
+        latitude = v(.latitude, d.latitude)
+        longitude = v(.longitude, d.longitude)
+        location = v(.location, d.location)
+        description = v(.description, d.description)
+        url = v(.url, d.url)
+        options = v(.options, d.options)
+        openTerminal = v(.openTerminal, d.openTerminal)
+        openTerminalPort = v(.openTerminalPort, d.openTerminalPort)
+        talkgroup = v(.talkgroup, d.talkgroup)
+    }
+
+    /// The ID the network sees: the plain DMR ID for an Open DMR Terminal, the hotspot ID otherwise.
+    public var loginId: UInt32 { openTerminal ? dmrId : repeaterId }
 
     public var repeaterId: UInt32 { essid == 0 ? dmrId : dmrId * 100 + UInt32(essid) }
 
@@ -134,7 +173,16 @@ public enum HomebrewEvent: Sendable {
     case packet(sent: Bool, bytes: [UInt8])
 }
 
-public final class HomebrewClient {
+/// A DMR network link the gateway drives: MMDVM Homebrew (hotspot) or BrandMeister Open DMR Terminal.
+public protocol DMRNetworkClient: AnyObject {
+    var onEvent: ((HomebrewEvent) -> Void)? { get set }
+    func start()
+    func stop()
+    /// A packet from the radio (bursts as the DMR bridge produces them).
+    func write(_ p: DMRPacket)
+}
+
+public final class HomebrewClient: DMRNetworkClient {
     enum Status { case waitingLogin, waitingAuthorisation, waitingConfig, waitingOptions, running }
 
     public let config: DMRNetworkConfig

@@ -146,6 +146,7 @@ enum Bursts {
         s.dmr.callsign = "N0CALL"
         s.dmr.colorCode = 1
         s.dmr.masterName = "Test"
+        s.dmr.openTerminal = false
         let gw = Gateway(settings: s, hosts: HostList(cacheURL: nil), announcerData: nil)
         let events = DMREvents()
         gw.onEvent = { events.add($0) }
@@ -245,6 +246,7 @@ enum Bursts {
         var s = GatewaySettings()
         s.mode = .dmr
         s.dmr.host = "127.0.0.1"; s.dmr.port = port; s.dmr.dmrId = 3_100_001; s.dmr.callsign = "N0CALL"
+        s.dmr.openTerminal = false
         let gw = Gateway(settings: s, hosts: HostList(cacheURL: nil), announcerData: nil)
         let events = DMREvents()
         gw.onEvent = { events.add($0) }

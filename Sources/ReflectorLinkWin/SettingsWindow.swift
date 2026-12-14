@@ -106,12 +106,11 @@ final class SettingsWindow {
         page()
         section("BrandMeister")
         number("DMR ID", get: { Double($0.settings.dmr.dmrId) }, set: { if $1 >= 0, $1 <= 16_777_215 { $0.settings.dmr.dmrId = UInt32($1) } })
-        number("Hotspot suffix (ESSID, 0 = none)", get: { Double($0.settings.dmr.essid) }, set: { if $1 >= 0, $1 <= 99 { $0.settings.dmr.essid = UInt8($1) } })
         entry("Hotspot password", password: true, get: { $0.dmrPassword }, set: { $0.dmrPassword = $1 })
         entry("Callsign", mono: true, get: { $0.settings.dmr.callsign }, set: { $0.settings.dmr.callsign = $1 })
-        note(lines: 2) { m in
-            "The hotspot password is the one set in BrandMeister SelfCare, not your account password. It is stored in the Windows Credential Manager. Hotspot ID: \(m.settings.dmr.repeaterId)."
-        }
+        number("Talkgroup to listen to (0 = none)", get: { Double($0.settings.dmr.talkgroup) },
+               set: { if $1 >= 0, $1 <= 16_777_215 { $0.settings.dmr.talkgroup = UInt32($1) } })
+        note(lines: 3, "ReflectorLink connects with BrandMeister's Open DMR Terminal Protocol as your plain DMR ID. The password is the hotspot security password set in BrandMeister SelfCare, not your account password; it is stored in the Windows Credential Manager. Keying up on a talkgroup subscribes you to it.")
         number("Colour code", get: { Double($0.settings.dmr.colorCode) }, set: { if $1 >= 0, $1 <= 15 { $0.settings.dmr.colorCode = UInt8($1) } })
         section("P25, NXDN and M17")
         entry("P25 NAC (hex)", mono: true, get: { String(format: "%03X", $0.settings.p25NAC) }, set: {

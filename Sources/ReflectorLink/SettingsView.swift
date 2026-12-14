@@ -82,14 +82,13 @@ struct DMRSettings: View {
         Form {
             Section {
                 TextField("DMR ID", value: $model.settings.dmr.dmrId, format: .number.grouping(.never))
-                Stepper("Hotspot suffix (ESSID): \(model.settings.dmr.essid == 0 ? "none" : String(format: "%02d", model.settings.dmr.essid))",
-                        value: $model.settings.dmr.essid, in: 0...99)
                 SecureField("Hotspot password", text: $model.dmrPassword)
                 TextField("Callsign", text: $model.settings.dmr.callsign)
+                TextField("Talkgroup to listen to (0 = none)", value: $model.settings.dmr.talkgroup, format: .number.grouping(.never))
             } header: {
                 Text("BrandMeister")
             } footer: {
-                Text("The hotspot password is the one set in BrandMeister SelfCare, not your account password. It is stored in your Keychain. Hotspot ID: \(String(model.settings.dmr.repeaterId)).")
+                Text("ReflectorLink connects with BrandMeister's Open DMR Terminal Protocol as your plain DMR ID. The password is the hotspot security password set in BrandMeister SelfCare, not your account password; it is stored in your Keychain. Keying up on a talkgroup subscribes you to it.")
             }
             Section("Air interface") {
                 Stepper("Colour code: \(model.settings.dmr.colorCode)", value: $model.settings.dmr.colorCode, in: 0...15)
