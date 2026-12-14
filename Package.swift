@@ -19,6 +19,9 @@ var targets: [Target] = [
             .define("_CRT_SECURE_NO_WARNINGS", .when(platforms: [.windows])),
             .define("NOMINMAX", .when(platforms: [.windows])),
             .define("WIN32_LEAN_AND_MEAN", .when(platforms: [.windows])),
+            // The runner's MSVC STL asks for a newer Clang than the Swift toolchain bundles; the vendored code needs
+            // nothing from it that the mismatch affects.
+            .define("_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH", .when(platforms: [.windows])),
             .unsafeFlags(["-w"]),
         ]
     ),
