@@ -51,8 +51,12 @@ final class FakeRewindServer: @unchecked Sendable {
     func send(_ type: UInt16, _ data: [UInt8] = [], realTime: Bool = false) {
         guard let to = lock.withLock({ peer }) else { return }
         let seq = lock.withLock { () -> UInt32 in counter += 1; return counter }
-        let b = Array("REWIND01".utf8) + [UInt8(type & 0xFF), UInt8(type >> 8), realTime ? 1 : 0, 0]
-            + (0..<4).map { UInt8((seq >> (8 * UInt32($0))) & 0xFF) } + [UInt8(data.count & 0xFF), UInt8(data.count >> 8)] + data
+        var b: [UInt8] = Array("REWIND01".utf8)
+        b += OpenTerminalClient.le16(type)
+        b += OpenTerminalClient.le16(realTime ? 1 : 0)
+        b += OpenTerminalClient.le32(seq)
+        b += OpenTerminalClient.le16(UInt16(data.count))
+        b += data
         sock.send(b, to: to)
     }
 
