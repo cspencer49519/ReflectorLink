@@ -1,5 +1,7 @@
 # ReflectorLink
 
+[![CI](https://github.com/cspencer49519/ReflectorLink/actions/workflows/ci.yml/badge.svg)](https://github.com/cspencer49519/ReflectorLink/actions/workflows/ci.yml)
+
 A macOS digital-voice hotspot app for the Kenwood **TH-D74** (on [OpenD74](https://github.com/cspencer49519/OpenD74)
 firmware, menu 997 = MMDVM Terminal) and **TH-D75** (Reflector TERM mode), over USB or Bluetooth. The radio does all
 the vocoding; the Mac speaks the MMDVM modem protocol to it and links to D-STAR reflectors (REF, XRF, DCS, XLX), DMR

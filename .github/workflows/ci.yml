@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Build
+        run: swift build
+
+      # Unit tests, DMR FEC vectors from MMDVMHost, and loopback tests (fake modems, a simulated radio and fake
+      # reflectors on 127.0.0.1 UDP ports).
+      - name: Test
+        run: swift test
+
+      - name: Build app bundle
+        run: |
+          ./scripts/build-app.sh
+          codesign --verify --verbose build/ReflectorLink.app
+          plutil -lint build/ReflectorLink.app/Contents/Info.plist
+          test -f build/ReflectorLink.app/Contents/Resources/en_us.ambe
+
+      - name: Package app
+        run: ditto -c -k --keepParent build/ReflectorLink.app ReflectorLink.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReflectorLink-${{ github.sha }}
+          path: ReflectorLink.zip
+          retention-days: 14
