@@ -82,6 +82,11 @@ final class MainWindow {
     private let modeList = rl_list_box(1)!
     private var modeListIDs: [String] = []
     private var modeListKey = ""
+    private let customHostBox = Gtk.hbox(8)
+    private let customHostEntry = rl_entry(nil)!
+    private let customHostAdd: W
+    private let customHostRemove: W
+    private let customHostError = Gtk.label("", "rl-error", "rl-small")
     private let m17ModuleBox = Gtk.hbox(8)
     private let m17ModuleDropdown: W
     private let modeLinkButton: W
@@ -124,6 +129,8 @@ final class MainWindow {
         dmrConnect = rl_button("Connect")!
         m17ModuleDropdown = rl_dropdown(0)!
         modeLinkButton = rl_button("Link")!
+        customHostAdd = rl_button("Add")!
+        customHostRemove = rl_button("Remove")!
         modeRefresh = rl_button("Refresh")!
         logScroll = rl_scrolled(logView)!
 
@@ -361,6 +368,24 @@ final class MainWindow {
         rl_size(scroll, -1, 170)
         rl_add_class(scroll, "frame")
 
+        rl_add_class(customHostEntry, "rl-mono")
+        rl_hexpand(customHostEntry, 1)
+        rl_tooltip(customHostEntry, AppModel.customHostHelp)
+        rl_tooltip(customHostRemove, "Remove the selected custom host")
+        Gtk.on(customHostEntry, "activate") { [weak self] in self?.addCustomHost() }
+        Gtk.on(customHostEntry, "changed") { [weak self] in
+            guard let self else { return }
+            rl_sensitive(customHostAdd, Gtk.text(customHostEntry).trimmingCharacters(in: .whitespaces).isEmpty ? 0 : 1)
+        }
+        Gtk.on(customHostAdd, "clicked") { [weak self] in self?.addCustomHost() }
+        Gtk.on(customHostRemove, "clicked") { [weak self] in self?.model.removeSelectedCustomHost() }
+        rl_sensitive(customHostAdd, 0)
+        rl_box_append(customHostBox, customHostEntry)
+        rl_box_append(customHostBox, customHostAdd)
+        rl_box_append(customHostBox, customHostRemove)
+        rl_label_wrap(customHostError, 40)
+        rl_visible(customHostError, 0)
+
         Gtk.setItems(m17ModuleDropdown, AppModel.modules)
         Gtk.on(m17ModuleDropdown, "notify::selected", arity: 1) { [weak self] in
             guard let self, !rendering else { return }
@@ -380,13 +405,23 @@ final class MainWindow {
             guard let m = self?.model else { return }
             Task { await m.refreshModeHosts() }
         }
-        let body = Gtk.vbox(12, [modeCardTitle, ysfToggles, modeSearch, scroll, m17ModuleBox,
+        let body = Gtk.vbox(12, [modeCardTitle, ysfToggles, modeSearch, scroll, customHostBox, customHostError, m17ModuleBox,
                                  Gtk.hbox(8, [modeLinkButton, Gtk.status(modeDot, modeStatus)]), modeDetail,
                                  Gtk.hbox(8, [modeCount, Gtk.spacer(), modeSpinner, modeRefresh])])
         rl_add_class(body, "rl-card")
         rl_hexpand(body, 1)
         rl_valign(body, 1)
         return body
+    }
+
+    private func addCustomHost() {
+        let error = model.addCustomHost(Gtk.text(customHostEntry))
+        rl_label_set(customHostError, error ?? "")
+        rl_visible(customHostError, error == nil ? 0 : 1)
+        if error == nil {
+            rl_text_set(customHostEntry, "")
+            rl_text_set(modeSearch, "")
+        }
     }
 
     private func heardPage() -> W {
@@ -601,6 +636,10 @@ final class MainWindow {
         rl_toggle_set(fcsButton, m.ysfNetwork == .fcs ? 1 : 0)
         rl_sensitive(ysfToggles, m.modeLinkState.isActive ? 0 : 1)
         renderModeList()
+        rl_visible(customHostBox, m.canAddCustomHost ? 1 : 0)
+        if !m.canAddCustomHost { rl_visible(customHostError, 0) }
+        rl_entry_placeholder(customHostEntry, m.customHostPlaceholder)
+        rl_sensitive(customHostRemove, m.selectedCustomHost == nil ? 0 : 1)
         rl_visible(m17ModuleBox, network == .m17 ? 1 : 0)
         rl_dropdown_select(m17ModuleDropdown, Int32(AppModel.modules.firstIndex(of: m.m17Module) ?? 0))
         rl_sensitive(m17ModuleBox, m.modeLinkState.isActive ? 0 : 1)
@@ -625,13 +664,14 @@ final class MainWindow {
         let network = m.currentModeNetwork ?? .ysf
         let search = Gtk.text(modeSearch)
         let entries = m.modeEntries(matching: search)
-        let key = "\(network.rawValue)|\(search)|\(entries.count)|\(entries.first?.id ?? "")"
+        let custom = m.modeHosts.customEntries(network).map { "\($0.id)@\($0.host):\($0.port)" }.joined(separator: ",")
+        let key = "\(network.rawValue)|\(search)|\(entries.count)|\(entries.first?.id ?? "")|\(custom)"
         if key != modeListKey {
             modeListKey = key
             modeListIDs = entries.map(\.id)
             rl_list_box_clear(modeList)
             for e in entries {
-                let l = Gtk.label(e.label, "rl-mono")
+                let l = Gtk.label(m.entryLabel(e), "rl-mono")
                 rl_label_ellipsize(l)
                 rl_margin(l, 3)
                 rl_list_box_append(modeList, l)

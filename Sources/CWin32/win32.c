@@ -463,6 +463,13 @@ int rl_win_get_text(rl_hwnd w, char* buffer, int capacity)
 	return bytes - 1;
 }
 
+void rl_win_edit_cue(rl_hwnd w, const char* text)
+{
+	wchar_t* t = wide(text);
+	SendMessageW((HWND)w, EM_SETCUEBANNER, FALSE, (LPARAM)t);
+	free(t);
+}
+
 void rl_win_enable(rl_hwnd w, int on)
 {
 	if ((IsWindowEnabled((HWND)w) ? 1 : 0) != (on ? 1 : 0))

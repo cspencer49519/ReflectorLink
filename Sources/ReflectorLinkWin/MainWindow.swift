@@ -87,6 +87,12 @@ final class MainWindow {
     private let modeList: H
     private var modeListIDs: [String] = []
     private var modeListKey = ""
+    private let customHostEdit: H
+    private let customHostAdd: H
+    private let customHostRemove: H
+    private let customHostError: H
+    private var customError: String?
+    private var customCue = ""
     private let m17Label: H
     private let m17Combo: H
     private let modeLink: H
@@ -262,6 +268,17 @@ final class MainWindow {
             guard let m = weakSelf()?.model, !m.modeLinkState.isActive else { return }
             m.linkMode()
         })
+        customHostEdit = s.edit(p, style: Int32(RL_MONO)) { t in
+            guard let w = weakSelf() else { return }
+            Win.enable(w.customHostAdd, !t.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        rl_win_tooltip(customHostEdit, AppModel.customHostHelp)
+        customHostAdd = s.button(p, "Add") { weakSelf()?.addCustomHost() }
+        Win.enable(customHostAdd, false)
+        customHostRemove = s.button(p, "Remove") { weakSelf()?.model.removeSelectedCustomHost() }
+        rl_win_tooltip(customHostRemove, "Remove the selected custom host")
+        customHostError = s.label(p, "", Int32(RL_SMALL) | Int32(RL_ELLIPSIS))
+        rl_win_tone(customHostError, Int32(RL_TONE_RED))
         m17Label = s.label(p, "Module")
         rl_win_tone(m17Label, Int32(RL_TONE_DIM))
         m17Combo = s.combo(p) { i in
@@ -382,7 +399,7 @@ final class MainWindow {
     /// What changes the dashboard's arrangement.
     private var currentLayoutKey: String {
         let m = model
-        return "\(m.settings.mode)|\(m.settings.callsign.isEmpty)|\(m.radioVersion != nil)|\(m.radioConnected)|\(m.dmrNeedsSetup)|\(m.modemWarning != nil)"
+        return "\(m.settings.mode)|\(m.settings.callsign.isEmpty)|\(m.radioVersion != nil)|\(m.radioConnected)|\(m.dmrNeedsSetup)|\(m.modemWarning != nil)|\(m.canAddCustomHost)|\(customError != nil)"
     }
 
     private func layoutDashboard(width W: Double) {
@@ -460,6 +477,11 @@ final class MainWindow {
         f.full(modeSearch, 24)
         f.full(modeList, 160)
         rl_win_list_fit(modeList)
+        let custom = m.canAddCustomHost
+        for h in [customHostEdit, customHostAdd, customHostRemove] { s.show(h, custom) }
+        if custom { f.row(26, [(customHostEdit, nil), (customHostAdd, 70), (customHostRemove, 80)], rowGap: customError == nil ? 10 : 4) }
+        s.show(customHostError, custom && customError != nil)
+        if custom, customError != nil { f.full(customHostError, 20) }
         s.show(m17Label, isM17)
         s.show(m17Combo, isM17)
         if isM17 { f.row(26, [(m17Label, 56), (m17Combo, 70)]) }
@@ -604,6 +626,11 @@ final class MainWindow {
         rl_win_tabs_select(ysfTabs, m.ysfNetwork == .fcs ? 1 : 0)
         Win.enable(ysfTabs, !m.modeLinkState.isActive)
         renderModeList()
+        if customCue != m.customHostPlaceholder {
+            customCue = m.customHostPlaceholder
+            rl_win_edit_cue(customHostEdit, customCue)
+        }
+        Win.enable(customHostRemove, m.selectedCustomHost != nil)
         rl_win_combo_select(m17Combo, Int32(AppModel.modules.firstIndex(of: m.m17Module) ?? 0))
         Win.enable(m17Combo, !m.modeLinkState.isActive)
         rl_win_set_text(modeLink, m.modeLinkState.isActive ? "Unlink" : "Link")
@@ -614,6 +641,17 @@ final class MainWindow {
         Win.enable(modeRefresh, !m.refreshingModeHosts)
     }
 
+    private func addCustomHost() {
+        customError = model.addCustomHost(Win.text(customHostEdit))
+        rl_win_set_text(customHostError, customError ?? "")
+        if customError == nil {
+            rl_win_set_text(customHostEdit, "")
+            rl_win_set_text(modeSearch, "")
+        }
+        layout()
+        render()
+    }
+
     private func renderModeList() {
         let was = rendering
         rendering = true
@@ -622,11 +660,12 @@ final class MainWindow {
         let network = m.currentModeNetwork ?? .ysf
         let search = Win.text(modeSearch)
         let entries = m.modeEntries(matching: search)
-        let key = "\(network.rawValue)|\(search)|\(entries.count)|\(entries.first?.id ?? "")"
+        let custom = m.modeHosts.customEntries(network).map { "\($0.id)@\($0.host):\($0.port)" }.joined(separator: ",")
+        let key = "\(network.rawValue)|\(search)|\(entries.count)|\(entries.first?.id ?? "")|\(custom)"
         if key != modeListKey {
             modeListKey = key
             modeListIDs = entries.map(\.id)
-            Win.setRows(modeList, entries.map { [$0.label] })
+            Win.setRows(modeList, entries.map { [m.entryLabel($0)] })
             rl_win_list_fit(modeList)
         }
         let sel = m.modeSelection[network.rawValue].flatMap { modeListIDs.firstIndex(of: $0) } ?? -1

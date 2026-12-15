@@ -58,6 +58,8 @@ int rl_win_tabs_strip(rl_hwnd tabs);
 void rl_win_set_text(rl_hwnd w, const char* text);
 /// UTF-8 text into buffer; returns the byte count.
 int rl_win_get_text(rl_hwnd w, char* buffer, int capacity);
+/// Grey hint text shown in an empty edit control.
+void rl_win_edit_cue(rl_hwnd w, const char* text);
 void rl_win_enable(rl_hwnd w, int on);
 void rl_win_visible(rl_hwnd w, int on);
 void rl_win_tone(rl_hwnd w, int tone);

@@ -159,6 +159,7 @@ enum Gtk {
     .rl-small { font-size: 0.85em; }
     .rl-mono { font-family: monospace; }
     .rl-warn { color: #c77c00; font-weight: 600; }
+    .rl-error { color: #d03030; }
     .rl-pill { border-radius: 999px; padding: 3px 10px; font-size: 0.85em; font-weight: 600;
                background-color: alpha(currentColor, 0.1); }
     .rl-pill.rl-green { color: #2e9e44; background-color: alpha(#2e9e44, 0.15); }

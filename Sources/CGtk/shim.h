@@ -139,6 +139,7 @@ static inline GtkWidget* rl_password_entry(void)
 }
 static inline const char* rl_text(GtkWidget* e) { return gtk_editable_get_text(GTK_EDITABLE(e)); }
 static inline void rl_text_set(GtkWidget* e, const char* t) { gtk_editable_set_text(GTK_EDITABLE(e), t); }
+static inline void rl_entry_placeholder(GtkWidget* e, const char* p) { gtk_entry_set_placeholder_text(GTK_ENTRY(e), p); }
 static inline void rl_entry_width(GtkWidget* e, int chars) { gtk_editable_set_width_chars(GTK_EDITABLE(e), chars); }
 static inline GtkWidget* rl_spin(double min, double max, double step) { return gtk_spin_button_new_with_range(min, max, step); }
 static inline double rl_spin_value(GtkWidget* s) { return gtk_spin_button_get_value(GTK_SPIN_BUTTON(s)); }

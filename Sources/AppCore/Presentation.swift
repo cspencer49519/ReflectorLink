@@ -146,6 +146,21 @@ extension AppModel {
         return all.filter { $0.id.localizedCaseInsensitiveContains(search) || $0.name.localizedCaseInsensitiveContains(search) }
     }
 
+    /// List text for an entry; custom hosts are marked.
+    package func entryLabel(_ e: ModeHostEntry) -> String {
+        guard let n = currentModeNetwork, modeHosts.isCustom(id: e.id, n) else { return e.label }
+        return "\(e.label)  ·  custom \(e.host):\(e.port)"
+    }
+
+    /// Custom hosts apply to every list but FCS rooms.
+    package var canAddCustomHost: Bool { currentModeNetwork.map { $0 != .fcs } ?? false }
+
+    package var customHostPlaceholder: String {
+        "Add host: " + ModeHostList.customExample(currentModeNetwork ?? .ysf)
+    }
+
+    package static let customHostHelp = "Add a host that isn't in the downloaded list (a private reflector or a local parrot): ID, host and port, then an optional name, as in the host files."
+
     package var modeTargetDetail: String? {
         modeTarget.map { "\($0.network.rawValue) \($0.label) · \($0.host):\($0.port)" }
     }

@@ -139,6 +139,13 @@ Pick **YSF**, **P25**, **NXDN** or **M17** on the dashboard, choose a reflector 
 a talkgroup (P25/NXDN) from the Pi-Star host lists, and Link. Settings → Digital modes holds the P25 NAC (default
 293), NXDN ID and RAN, and M17 CAN (default 0).
 
+To reach something that isn't in the downloaded list (a private reflector, or a local P25/NXDN parrot on TG 10),
+type it under the list in the host-file layout, `ID host port [name]`, and click Add: for example
+`10 192.168.0.10 42011 Parrot` for a P25Parrot. YSF also takes a `YSF_Hosts.txt` line (`ID;name;description;host;port`).
+Custom hosts are listed first, replace a downloaded entry with the same ID, are kept in `custom_hosts.json` in the
+app-support folder (refreshing the lists leaves them alone), and Remove deletes the selected one. FCS rooms are
+reached by room number, so they take no custom hosts.
+
 These modes run **MMDVMHost's own code**, not a port: `Sources/MMDVMCore` vendors G4KLX's YSF/P25/NXDN control,
 network and FEC classes unchanged (GPL-2.0), with small shims in place of process services:
 

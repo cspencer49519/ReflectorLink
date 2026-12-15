@@ -472,6 +472,8 @@ struct BrandMeisterCard: View {
 struct ModeLinkCard: View {
     @Environment(AppModel.self) private var model
     @State private var search = ""
+    @State private var customHost = ""
+    @State private var customError: String?
 
     var body: some View {
         @Bindable var model = model
@@ -494,10 +496,26 @@ struct ModeLinkCard: View {
             List(entries, selection: Binding(
                 get: { model.modeSelection[network.rawValue] },
                 set: { model.modeSelection[network.rawValue] = $0 })) { e in
-                Text(e.label).font(.callout.monospaced()).lineLimit(1).tag(e.id)
+                Text(model.entryLabel(e)).font(.callout.monospaced()).lineLimit(1).tag(e.id)
             }
             .frame(height: 150)
             .listStyle(.bordered)
+            if model.canAddCustomHost {
+                HStack {
+                    TextField(model.customHostPlaceholder, text: $customHost)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.callout.monospaced())
+                        .onSubmit(addCustomHost)
+                        .help(AppModel.customHostHelp)
+                    Button("Add", action: addCustomHost).disabled(customHost.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Remove") { model.removeSelectedCustomHost() }
+                        .disabled(model.selectedCustomHost == nil)
+                        .help("Remove the selected custom host")
+                }
+                if let customError {
+                    Text(customError).font(.caption).foregroundStyle(.red)
+                }
+            }
             if network == .m17 {
                 Picker("Module", selection: $model.m17Module) {
                     ForEach(Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map(String.init), id: \.self) { Text($0).tag($0) }
@@ -529,6 +547,11 @@ struct ModeLinkCard: View {
             }
             .font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    private func addCustomHost() {
+        customError = model.addCustomHost(customHost)
+        if customError == nil { customHost = ""; search = "" }
     }
 
     private var title: String {

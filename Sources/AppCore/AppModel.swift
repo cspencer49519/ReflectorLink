@@ -80,7 +80,8 @@ package final class AppModel {
     package var dmrLinkState: LinkState = .unlinked
     package var modeLinkState: LinkState = .unlinked
     package var modeTarget: ModeTarget?
-    package let modeHosts = ModeHostList(cacheURL: AppModel.supportDir.appendingPathComponent("mode_hosts.json"))
+    package let modeHosts = ModeHostList(cacheURL: AppModel.supportDir.appendingPathComponent("mode_hosts.json"),
+                                         customURL: AppModel.supportDir.appendingPathComponent("custom_hosts.json"))
     package private(set) var modeEntries: [ModeNetwork: [ModeHostEntry]] = [:]
     package var refreshingModeHosts = false
     /// YSF mode links to a YSF reflector or an FCS room.
@@ -296,6 +297,36 @@ package final class AppModel {
         for e in await modeHosts.refresh() { append("Host list: \(e)") }
         reloadModeEntries()
         refreshingModeHosts = false
+    }
+
+    /// Adds a host typed as "ID host port [name]" to the current network and selects it; returns an error to show.
+    @discardableResult
+    package func addCustomHost(_ line: String) -> String? {
+        guard let n = currentModeNetwork else { return "Pick YSF, P25, NXDN or M17 first" }
+        do {
+            let e = try ModeHostList.parseCustom(line, network: n)
+            modeHosts.addCustom(e, n)
+            reloadModeEntries()
+            modeSelection[n.rawValue] = e.id
+            append("Custom \(n.rawValue) host \(e.label): \(e.host):\(e.port)")
+            return nil
+        } catch {
+            return "\(error)"
+        }
+    }
+
+    /// The selected entry when it is a custom host (so it can be removed).
+    package var selectedCustomHost: ModeHostEntry? {
+        guard let n = currentModeNetwork, let e = selectedEntry(n), modeHosts.isCustom(id: e.id, n) else { return nil }
+        return e
+    }
+
+    package func removeSelectedCustomHost() {
+        guard let n = currentModeNetwork, let e = selectedCustomHost else { return }
+        modeHosts.removeCustom(id: e.id, n)
+        reloadModeEntries()
+        if selectedEntry(n) == nil { modeSelection[n.rawValue] = nil }
+        append("Removed custom \(n.rawValue) host \(e.label)")
     }
 
     package func selectedEntry(_ n: ModeNetwork) -> ModeHostEntry? {
