@@ -71,6 +71,18 @@ Credential Manager.
 3. Reflector card: choose XLX/REF/XRF/DCS, a reflector and a module, then Link. Or link from the radio itself:
    UR = `XLX007BL` links, `       U` unlinks, `       I` speaks the link status.
 
+### Logs
+
+Everything on the Log tab is also written to disk, one file a day (`ReflectorLink-YYYY-MM-DD.log`), and the last 7
+days are kept. A day's file stops at 50 MB, which only a long packet trace reaches. **Show Log File** (macOS) or
+**Open Log Folder** (Linux, Windows) on the Log tab opens it. Clear empties only the tab; the files keep everything.
+
+| OS | Folder |
+|---|---|
+| macOS | `~/Library/Logs/ReflectorLink` (also listed in Console.app under Log Reports) |
+| Linux | `$XDG_STATE_HOME/ReflectorLink/logs`, normally `~/.local/state/ReflectorLink/logs` |
+| Windows | `%LOCALAPPDATA%\ReflectorLink\Logs` |
+
 ## D-STAR
 
 | Part | Where |

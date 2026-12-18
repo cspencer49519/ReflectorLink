@@ -117,6 +117,7 @@ final class MainWindow {
     private let traceCheck: H
     private let logCopy: H
     private let logClear: H
+    private let logFolder: H
     private let logEdit: H
     private var logLastID: UUID?
 
@@ -347,6 +348,16 @@ final class MainWindow {
             rl_win_copy(m.logText)
         }
         logClear = s.button(logPanel, "Clear") { weakSelf()?.model.clearLog() }
+        rl_win_tooltip(logClear, "Clear this view; the log file keeps everything")
+        logFolder = s.button(logPanel, "Open Log Folder") {
+            guard let m = weakSelf()?.model else { return }
+            m.logFile.flush()
+            try? FileManager.default.createDirectory(at: m.logFile.directory, withIntermediateDirectories: true)
+            if rl_win_open(m.logFolderText) == 0 {
+                m.append("Log files are in \(m.logFolderText)")
+            }
+        }
+        rl_win_tooltip(logFolder, "\(model.logFolderText): a file a day, the last \(LogFile.keepDays) days kept")
         logEdit = s.edit(logPanel, style: Int32(RL_LOG))
 
         pages = [dashboard, heardPanel, favoritesPanel, logPanel]
@@ -503,8 +514,9 @@ final class MainWindow {
         s.move(favoriteEdit, 0, H - 30, W - 130, 26)
         s.move(favoriteAdd, W - 120, H - 31, 120, 28)
         s.move(traceCheck, 0, 2, 160, 24)
-        s.move(logCopy, W - 200, 0, 95, 28)
-        s.move(logClear, W - 95, 0, 95, 28)
+        s.move(logCopy, W - 350, 0, 95, 28)
+        s.move(logClear, W - 245, 0, 95, 28)
+        s.move(logFolder, W - 140, 0, 140, 28)
         s.move(logEdit, 0, 36, W, H - 36)
     }
 

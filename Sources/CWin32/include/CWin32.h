@@ -81,6 +81,8 @@ void rl_win_status_text(rl_hwnd w, int part, const char* text);
 void rl_win_log_append(rl_hwnd w, const char* text);
 void rl_win_log_clear(rl_hwnd w);
 void rl_win_copy(const char* text);
+/// Opens a file or folder with its default handler (Explorer for a folder); returns 1 on success.
+int rl_win_open(const char* path);
 void rl_win_focus(rl_hwnd w);
 
 #ifdef __cplusplus

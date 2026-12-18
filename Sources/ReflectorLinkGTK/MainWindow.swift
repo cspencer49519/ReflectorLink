@@ -477,9 +477,17 @@ final class MainWindow {
             rl_copy_text(window, model.logText)
         }
         let clear = Gtk.button("Clear") { [weak self] in self?.model.clearLog() }
+        rl_tooltip(clear, "Clear this view; the log file keeps everything")
+        let folder = Gtk.button("Open Log Folder") { [weak self] in
+            guard let m = self?.model else { return }
+            m.logFile.flush()
+            try? FileManager.default.createDirectory(at: m.logFile.directory, withIntermediateDirectories: true)
+            if rl_open_path(m.logFolderText) == 0 { m.append("Log files are in \(m.logFolderText)") }
+        }
+        rl_tooltip(folder, "\(model.logFolderText): a file a day, the last \(LogFile.keepDays) days kept")
         rl_vexpand(logScroll, 1)
         rl_margin(logView, 6)
-        let page = Gtk.vbox(8, [Gtk.hbox(8, [traceCheck, Gtk.spacer(), copy, clear]), logScroll])
+        let page = Gtk.vbox(8, [Gtk.hbox(8, [traceCheck, Gtk.spacer(), copy, clear, folder]), logScroll])
         rl_margin(page, 16)
         return page
     }

@@ -120,6 +120,8 @@ package final class AppModel {
     /// DMR ID → callsign (radioid.net).
     package var dmrCalls: [UInt32: String] = [:]
     package var log: [LogLine] = []
+    /// The log on disk (see `LogFile.defaultDirectory`).
+    package let logFile = LogFile()
     package var refreshingHosts = false
     package var hostsUpdated: Date?
     package private(set) var reflectorNames: [ReflectorKind: [String]] = [:]
@@ -136,6 +138,7 @@ package final class AppModel {
 
     package init(bluetooth: BluetoothSupport?) {
         self.bluetooth = bluetooth
+        logFile.write(LogFile.sessionBanner)
         let d = UserDefaults.standard
         var s = GatewaySettings()
         if let data = d.data(forKey: "settings"), let saved = try? JSONDecoder().decode(GatewaySettings.self, from: data) { s = saved }
@@ -426,11 +429,19 @@ package final class AppModel {
     }
 
     package func append(_ s: String) {
-        log.append(LogLine(date: Date(), text: s))
+        let line = LogLine(date: Date(), text: s)
+        log.append(line)
+        logFile.write(s, at: line.date)
         if log.count > 3000 { log.removeFirst(log.count - 3000) }
     }
 
+    /// Clears the Log tab; the file on disk keeps everything.
     package func clearLog() { log.removeAll() }
+
+    /// The log folder as the OS writes paths ("C:\Users\…" on Windows).
+    package var logFolderText: String {
+        logFile.directory.withUnsafeFileSystemRepresentation { $0.map { String(cString: $0) } } ?? logFile.directory.path
+    }
 
     /// radioid.net callsign lookup.
     package func lookupName(_ call: String) async {

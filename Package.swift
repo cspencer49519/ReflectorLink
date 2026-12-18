@@ -90,7 +90,7 @@ targets.append(contentsOf: [
     .target(
         name: "CWin32",
         cSettings: [.define("_CRT_SECURE_NO_WARNINGS")],
-        linkerSettings: [.linkedLibrary("user32"), .linkedLibrary("gdi32"), .linkedLibrary("kernel32")]
+        linkerSettings: [.linkedLibrary("user32"), .linkedLibrary("gdi32"), .linkedLibrary("kernel32"), .linkedLibrary("shell32")]
     ),
     // Win32 front end.
     .executableTarget(

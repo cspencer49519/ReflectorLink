@@ -139,6 +139,16 @@ static inline GtkWidget* rl_password_entry(void)
 }
 static inline const char* rl_text(GtkWidget* e) { return gtk_editable_get_text(GTK_EDITABLE(e)); }
 static inline void rl_text_set(GtkWidget* e, const char* t) { gtk_editable_set_text(GTK_EDITABLE(e), t); }
+/// Opens a file or folder with the desktop's default application (the file manager for a folder).
+static inline int rl_open_path(const char* path)
+{
+	char* uri = g_filename_to_uri(path, NULL, NULL);
+	if (uri == NULL)
+		return 0;
+	gboolean ok = g_app_info_launch_default_for_uri(uri, NULL, NULL);
+	g_free(uri);
+	return ok ? 1 : 0;
+}
 static inline void rl_entry_placeholder(GtkWidget* e, const char* p) { gtk_entry_set_placeholder_text(GTK_ENTRY(e), p); }
 static inline void rl_entry_width(GtkWidget* e, int chars) { gtk_editable_set_width_chars(GTK_EDITABLE(e), chars); }
 static inline GtkWidget* rl_spin(double min, double max, double step) { return gtk_spin_button_new_with_range(min, max, step); }

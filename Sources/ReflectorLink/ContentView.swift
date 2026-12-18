@@ -655,6 +655,17 @@ struct LogView: View {
                 NSPasteboard.general.setString(s, forType: .string)
             }
             Button("Clear") { model.clearLog() }
+                .help("Clear this view; the log file keeps everything")
+            Button("Show Log File") {
+                model.logFile.flush()
+                let file = model.logFile.currentFile
+                if FileManager.default.fileExists(atPath: file.path) {
+                    NSWorkspace.shared.activateFileViewerSelecting([file])
+                } else {
+                    NSWorkspace.shared.open(model.logFile.directory)
+                }
+            }
+            .help("Reveal today's log in Finder (\(model.logFolderText); a file a day, the last \(LogFile.keepDays) days kept)")
         }
         .navigationTitle("Log")
     }

@@ -11,6 +11,7 @@
 #endif
 #include <windows.h>
 #include <commctrl.h>
+#include <shellapi.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -638,5 +639,13 @@ void rl_win_copy(const char* text)
 }
 
 void rl_win_focus(rl_hwnd w) { SetFocus((HWND)w); }
+
+int rl_win_open(const char* path)
+{
+	wchar_t* p = wide(path);
+	HINSTANCE r = ShellExecuteW(NULL, L"open", p, NULL, NULL, SW_SHOWNORMAL);
+	free(p);
+	return (INT_PTR)r > 32 ? 1 : 0;
+}
 
 #endif
